@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>MediFamily — Dossier partagé (lecture seule)</title>
+<style>
+:root{--navy:#07304f;--teal:#0d9488;--bg:#f4f7f9;--card:#fff;--text:#102a43;--mut:#5b7186;--line:#dbe5ec;--red:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1a26;--card:#132635;--text:#eaf2f8;--mut:#a9bfd1;--line:#24435c}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:860px;margin:0 auto;padding:18px 14px 48px}
+.brand{font-size:28px;font-weight:900;color:var(--navy)}@media(prefers-color-scheme:dark){.brand{color:#fff}}
+.brand .fam{color:var(--teal)}.by{font-size:12px;color:var(--mut);font-weight:700;margin-inline-start:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 2px 10px rgba(7,48,79,.06)}
+h1{font-size:22px;margin:6px 0}h2{font-size:18px;color:var(--teal);margin:4px 0 12px}
+.mut{color:var(--mut)}.small{font-size:13px}.badge{display:inline-block;background:#e6f4f1;color:#0b6e63;border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px}
+@media(prefers-color-scheme:dark){.badge{background:#123c38;color:#7fe3d4}}
+.item{border-top:1px solid var(--line);padding:12px 0}.item:first-of-type{border-top:0}
+.item b.t{font-size:16px}.date{color:var(--mut);font-size:13px;font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:5px 8px;vertical-align:top;border-top:1px dashed var(--line)}
+td.k{color:var(--mut);font-weight:700;width:38%}img.doc{max-width:100%;border-radius:12px;border:1px solid var(--line);margin-top:10px}
+button,.btn{background:var(--teal);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none;display:inline-block}
+button.sec{background:transparent;color:var(--teal);border:2px solid var(--teal)}
+input{font-size:20px;padding:12px;border:2px solid var(--line);border-radius:12px;width:100%;max-width:280px;background:var(--card);color:var(--text);text-align:center;letter-spacing:4px}
+.langs{display:flex;gap:8px;margin:10px 0}.langs button{padding:7px 14px;font-size:14px}
+.err{color:var(--red);font-weight:800}.head{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.head img{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid var(--teal)}
+@media print{button,.langs{display:none}body{background:#fff}}
+</style></head><body><div class="wrap">
+<div class="brand">Medi<span class="fam">Family</span><span class="by">by Dr_benz</span></div>
+<div class="langs">
+ <button class="sec" onclick="setLang('fr')">Français</button>
+ <button class="sec" onclick="setLang('en')">English</button>
+ <button class="sec" onclick="setLang('ar')">العربية</button>
+</div>
+<div id="app"><div class="card"><p class="mut" id="loading">Chargement du dossier partagé…</p></div></div>
+<p class="mut small" style="text-align:center">MediFamily — <span data-i="foot">dossier partagé par le patient, lecture seule. Ne remplace pas un avis médical.</span></p>
+</div>
+<script>
+/* MediFamily V8.3 — page médecin (lecture seule, sans compte).
+   Le dossier arrive CHIFFRÉ du serveur ; la clé est dans le lien après
+   le « # » et n'est jamais envoyée au serveur. Déchiffrement ici, dans
+   le navigateur du médecin. Héberger ce fichier sur un site https
+   (GitHub Pages / Netlify / Cloudflare Pages) : voir GUIDE-PARTAGE-QR.md. */
+const SB_URL='https://oxmuxlgueaetnzvmcfvo.supabase.co';
+const SB_KEY='sb_publishable_vV9yJYeDHq9fIILBkxen2g_FVO6YC1j'; /* clé publishable publique, RLS protège */
+const L={
+fr:{loading:'Chargement du dossier partagé…',title:'Dossier médical partagé',readonly:'Lecture seule',expires:'Accès valable jusqu’au',generated:'Partagé le',
+pinTitle:'Code PIN',pinText:'Le patient a protégé ce partage par un code PIN. Demandez-le au patient, puis écrivez-le ici.',pinBtn:'Ouvrir le dossier',pinWrong:'PIN incorrect. Réessayez.',
+notFound:'Ce lien de partage est introuvable. Demandez un nouveau QR au patient.',expired:'Ce partage a expiré ou a été révoqué par le patient. Demandez un nouveau QR.',
+locked:'Trop de PIN incorrects : ce partage est bloqué. Demandez un nouveau QR au patient.',badKey:'Lien incomplet ou clé incorrecte. Scannez à nouveau le QR du patient.',
+net:'Impossible de joindre le serveur. Vérifiez internet puis réessayez.',print:'Imprimer / PDF',excluded:'Documents non inclus (trop volumineux pour le partage) :',
+foot:'dossier partagé par le patient, lecture seule. Ne remplace pas un avis médical.',empty:'Aucune information dans cette section.',docFile:'Ouvrir le document'},
+en:{loading:'Loading the shared record…',title:'Shared medical record',readonly:'Read-only',expires:'Access valid until',generated:'Shared on',
+pinTitle:'PIN code',pinText:'The patient protected this share with a PIN code. Ask the patient, then type it here.',pinBtn:'Open the record',pinWrong:'Wrong PIN. Try again.',
+notFound:'This share link was not found. Ask the patient for a new QR.',expired:'This share has expired or was revoked by the patient. Ask for a new QR.',
+locked:'Too many wrong PINs: this share is locked. Ask the patient for a new QR.',badKey:'Incomplete link or wrong key. Scan the patient’s QR again.',
+net:'Cannot reach the server. Check internet and try again.',print:'Print / PDF',excluded:'Documents not included (too large for sharing):',
+foot:'record shared by the patient, read-only. Does not replace medical advice.',empty:'No information in this section.',docFile:'Open document'},
+ar:{loading:'جارٍ تحميل الملف المشترك…',title:'الملف الطبي المشترك',readonly:'للقراءة فقط',expires:'الوصول صالح حتى',generated:'تمت المشاركة في',
+pinTitle:'رمز PIN',pinText:'حمى المريض هذه المشاركة برمز PIN. اطلبه من المريض ثم اكتبه هنا.',pinBtn:'فتح الملف',pinWrong:'رمز PIN غير صحيح. حاول مرة أخرى.',
+notFound:'رابط المشاركة غير موجود. اطلب رمز QR جديداً من المريض.',expired:'انتهت هذه المشاركة أو ألغاها المريض. اطلب رمز QR جديداً.',
+locked:'محاولات PIN خاطئة كثيرة: تم حظر هذه المشاركة. اطلب رمز QR جديداً من المريض.',badKey:'رابط ناقص أو مفتاح غير صحيح. امسح رمز QR للمريض من جديد.',
+net:'تعذّر الوصول إلى الخادم. تحقق من الإنترنت ثم حاول مرة أخرى.',print:'طباعة / PDF',excluded:'وثائق غير مُدرجة (كبيرة جداً للمشاركة):',
+foot:'ملف شاركه المريض، للقراءة فقط. لا يعوّض رأياً طبياً.',empty:'لا معلومات في هذا القسم.',docFile:'فتح الوثيقة'}};
+const SEC={
+identity:{fr:'Identité',en:'Identity',ar:'الهوية'},blood:{fr:'Groupe sanguin',en:'Blood group',ar:'فصيلة الدم'},
+allergies:{fr:'Allergies',en:'Allergies',ar:'الحساسية'},atcd:{fr:'Antécédents (ATCD)',en:'Medical history',ar:'السوابق الطبية'},
+meds:{fr:'Médicaments (actuels et historique)',en:'Medications (current and history)',ar:'الأدوية (الحالية والسابقة)'},
+consults:{fr:'Consultations',en:'Consultations',ar:'الفحوصات الطبية'},exams:{fr:'Examens et analyses',en:'Exams and lab results',ar:'الفحوصات والتحاليل'},
+imaging:{fr:'Imagerie',en:'Imaging',ar:'التصوير الطبي'},hosp:{fr:'Hospitalisations',en:'Hospitalizations',ar:'الاستشفاء'},
+vacc:{fr:'Vaccinations',en:'Vaccinations',ar:'التلقيحات'},vitals:{fr:'Constantes vitales',en:'Vital signs',ar:'العلامات الحيوية'},
+rdv:{fr:'Rendez-vous',en:'Appointments',ar:'المواعيد'},grossesse:{fr:'Grossesse',en:'Pregnancy',ar:'الحمل'},
+bebe:{fr:'Bébé / Enfant',en:'Baby / Child',ar:'الرضيع / الطفل'},documents:{fr:'Documents',en:'Documents',ar:'الوثائق'},
+timeline:{fr:'Historique (timeline)',en:'Timeline',ar:'السجل الزمني'},emergency:{fr:'Contact d’urgence',en:'Emergency contact',ar:'جهة اتصال الطوارئ'}};
+const F={name:['Nom complet','Full name','الاسم الكامل'],dob:['Date de naissance','Date of birth','تاريخ الولادة'],
+age:['Âge','Age','العمر'],sex:['Sexe','Sex','الجنس'],blood:['Groupe sanguin','Blood group','فصيلة الدم'],
+relation:['Relation','Relationship','العلاقة'],height:['Taille (cm)','Height (cm)','الطول (سم)'],weight:['Poids (kg)','Weight (kg)','الوزن (كغ)'],
+phone:['Téléphone','Phone','الهاتف'],doctor:['Médecin traitant','Main doctor','الطبيب المعالج'],
+emergency:['Contact d’urgence','Emergency contact','جهة اتصال الطوارئ'],allergen:['Allergène','Allergen','المادة المسببة'],
+type:['Type','Type','النوع'],reaction:['Réaction','Reaction','رد الفعل'],severity:['Sévérité','Severity','الخطورة'],
+date:['Date','Date','التاريخ'],cat:['Catégorie','Category','الفئة'],condition:['Condition','Condition','الحالة'],
+status:['Statut','Status','الحالة'],treatment:['Traitement','Treatment','العلاج'],desc:['Description','Description','الوصف'],
+dci:['DCI','INN','الاسم العلمي'],strength:['Dosage','Strength','الجرعة'],form:['Forme','Form','الشكل'],
+posology:['Posologie','Dosage instructions','طريقة الاستعمال'],times:['Heures','Times','الأوقات'],start:['Début','Start','البداية'],
+end:['Fin','End','النهاية'],physician:['Médecin','Doctor','الطبيب'],specialty:['Spécialité','Specialty','التخصص'],
+diagnosis:['Diagnostic / motif','Diagnosis / reason','التشخيص / السبب'],follow:['Prochain contrôle','Next check','المراقبة القادمة'],
+institution:['Établissement','Institution','المؤسسة'],results:['Résultats','Results','النتائج'],report:['Compte rendu','Report','التقرير'],
+hospital:['Hôpital','Hospital','المستشفى'],admission:['Admission','Admission','الدخول'],discharge:['Sortie','Discharge','الخروج'],
+reason:['Motif','Reason','السبب'],dose:['Dose','Dose','الجرعة'],next:['Prochaine dose','Next dose','الجرعة القادمة'],
+center:['Centre','Center','المركز'],bp:['Tension','Blood pressure','ضغط الدم'],hr:['Pouls','Pulse','النبض'],
+temp:['Température','Temperature','الحرارة'],spo2:['SpO₂ %','SpO₂ %','الأكسجين %'],glucose:['Glycémie','Blood sugar','سكر الدم'],
+place:['Lieu','Place','المكان'],time:['Heure','Time','الساعة'],bring:['Documents à apporter','Documents to bring','وثائق للإحضار'],
+title:['Titre','Title','العنوان'],ocr:['Texte lu (OCR, à vérifier)','Read text (OCR, to verify)','النص المقروء (للتحقق)'],
+notes:['Notes','Notes','ملاحظات'],value:['Valeur','Value','القيمة'],detail:['Détail','Detail','التفاصيل'],
+ddr:['DDR','Last period','آخر دورة'],sa:['Semaines d’aménorrhée','Weeks of pregnancy','أسابيع الحمل'],
+dpa:['Date prévue d’accouchement','Expected delivery date','تاريخ الولادة المتوقع'],maternity:['Maternité','Maternity','مصلحة الولادة']};
+let lang='fr',snap=null,shareId=null,shareKey=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const t=k=>(L[lang]&&L[lang][k])||L.fr[k]||k;
+function setLang(l){lang=l;document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
+ document.querySelector('[data-i=foot]').textContent=t('foot');if(snap)renderSnap();else if(window._pinMode)showPin(window._pinErr)}
+const unb64url=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);
+ for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const fmtDT=iso=>{try{return new Intl.DateTimeFormat(lang==='ar'?'ar-DZ':lang==='en'?'en-GB':'fr-FR',
+ {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(iso))}catch(e){return iso||''}};
+function showMsg(msg,isErr){window._pinMode=false;$('#app').innerHTML=
+ '<div class="card"><h1>'+esc(t('title'))+'</h1><p class="'+(isErr?'err':'mut')+'">'+esc(msg)+'</p></div>'}
+function showPin(err){window._pinMode=true;window._pinErr=err||'';$('#app').innerHTML=
+ '<div class="card" style="text-align:center"><h1>'+esc(t('pinTitle'))+'</h1><p class="mut">'+esc(t('pinText'))+'</p>'+
+ (err?'<p class="err">'+esc(err)+'</p>':'')+
+ '<p><input id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="••••"></p>'+
+ '<button onclick="loadShare(document.getElementById(\'pin\').value.trim())">'+esc(t('pinBtn'))+'</button></div>';
+ const i=$('#pin');if(i)i.focus()}
+async function loadShare(pin){
+ $('#app').innerHTML='<div class="card"><p class="mut">'+esc(t('loading'))+'</p></div>';
+ let body;
+ try{
+  const r=await fetch(SB_URL+'/rest/v1/rpc/get_medifamily_share',{method:'POST',
+   headers:{apikey:SB_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_id:shareId,p_pin:pin||null})});
+  if(!r.ok)throw new Error('http '+r.status);
+  body=await r.json();
+ }catch(e){showMsg(t('net'),true);return}
+ if(!body||body.status==='not_found')return showMsg(t('notFound'),true);
+ if(body.status==='expired_or_revoked')return showMsg(t('expired'),true);
+ if(body.status==='locked')return showMsg(t('locked'),true);
+ if(body.status==='pin_required')return showPin('');
+ if(body.status==='pin_wrong')return showPin(t('pinWrong'));
+ if(body.status!=='ok'||!body.ciphertext)return showMsg(t('notFound'),true);
+ try{
+  const env=JSON.parse(body.ciphertext);
+  const key=await crypto.subtle.importKey('raw',unb64url(shareKey),{name:'AES-GCM'},false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv)},key,unb64(env.ct));
+  snap=JSON.parse(new TextDecoder().decode(plain));
+  snap._expiresAt=body.expires_at;
+  if(snap.lang&&L[snap.lang]&&!window._langChosen){lang=snap.lang;
+   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+   document.querySelector('[data-i=foot]').textContent=t('foot')}
+  renderSnap();
+ }catch(e){showMsg(t('badKey'),true)}
+}
+function fieldLabel(k){const f=F[k];return f?f[lang==='en'?1:lang==='ar'?2:0]:k}
+function renderSnap(){window._pinMode=false;const m=snap.member||{};
+ let h='<div class="card"><div class="head">'+(m.photo?'<img src="'+esc(m.photo)+'" alt="">':'')+
+  '<div><h1>'+esc(m.name||t('title'))+'</h1><span class="badge">'+esc(t('readonly'))+'</span>'+
+  '<p class="mut small">'+esc(t('generated'))+' '+esc(fmtDT(snap.generatedAt))+'<br>'+
+  esc(t('expires'))+' '+esc(fmtDT(snap._expiresAt||snap.expiresAt))+'</p></div></div>'+
+  '<button class="sec" onclick="window.print()">'+esc(t('print'))+'</button></div>';
+ (snap.sections||[]).forEach(sec=>{
+  const title=(SEC[sec.key]&&(SEC[sec.key][lang]||SEC[sec.key].fr))||sec.key;
+  h+='<div class="card"><h2>'+esc(title)+'</h2>';
+  if(!sec.items||!sec.items.length)h+='<p class="mut">'+esc(t('empty'))+'</p>';
+  (sec.items||[]).forEach(it=>{
+   h+='<div class="item">'+(it.title?'<b class="t">'+esc(it.title)+'</b> ':'')+
+    (it.date?'<span class="date">'+esc(it.date)+'</span>':'');
+   const fields=(it.fields||[]).filter(f=>f[1]!==''&&f[1]!=null);
+   if(fields.length)h+='<table>'+fields.map(f=>'<tr><td class="k">'+esc(fieldLabel(f[0]))+
+    '</td><td>'+esc(f[1]).replace(/\n/g,'<br>')+'</td></tr>').join('')+'</table>';
+   if(it.image)h+='<img class="doc" src="'+esc(it.image)+'" alt="">';
+   if(it.file)h+='<p><a class="btn" download="'+esc(it.fileName||'document')+'" href="'+esc(it.file)+'">'+esc(t('docFile'))+'</a></p>';
+   h+='</div>'});
+  h+='</div>'});
+ if(snap.excludedDocs&&snap.excludedDocs.length)
+  h+='<div class="card"><p class="err">'+esc(t('excluded'))+'</p><ul>'+
+   snap.excludedDocs.map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul></div>';
+ $('#app').innerHTML=h}
+document.querySelectorAll('.langs button').forEach(b=>b.addEventListener('click',()=>window._langChosen=true));
+(function init(){
+ const q=new URLSearchParams(location.search);shareId=q.get('id');
+ const hash=new URLSearchParams((location.hash||'').replace(/^#/,''));
+ shareKey=hash.get('k');
+ if(!shareId||!shareKey){showMsg(t('badKey'),true);return}
+ loadShare(null);
+})();
+</script></body></html>
